@@ -1,0 +1,143 @@
+{
+    "Integer": { "arity": 1, "domain": "number_theory", "bn": "পূর্ণসংখ্যা" },
+    "Natural": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "স্বাভাবিক সংখ্যা"
+    },
+    "Even": { "arity": 1, "domain": "number_theory", "bn": "জোড় সংখ্যা" },
+    "Odd": { "arity": 1, "domain": "number_theory", "bn": "বিজোড় সংখ্যা" },
+    "Prime": { "arity": 1, "domain": "number_theory", "bn": "মৌলিক সংখ্যা" },
+    "Composite": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "যৌগিক সংখ্যা"
+    },
+    "Divides": {
+        "arity": 2,
+        "domain": "number_theory",
+        "bn": "প্রথমটি দ্বারা দ্বিতীয়টি বিভাজ্য"
+    },
+    "Coprime": { "arity": 2, "domain": "number_theory", "bn": "সহমৌলিক" },
+
+    "Real": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "বাস্তব সংখ্যা"
+    },
+    "Rational": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "মূলদ সংখ্যা"
+    },
+    "Positive": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "ধনাত্মক"
+    },
+    "Negative": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "ঋণাত্মক"
+    },
+    "NonNegative": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "অঋণাত্মক"
+    },
+    "PerfectSquare": {
+        "arity": 1,
+        "domain": "algebra_inequalities",
+        "bn": "পূর্ণবর্গ"
+    },
+
+    "Set": { "arity": 1, "domain": "set_theory_relations", "bn": "সেট" },
+    "Empty": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "ফাঁকা সেট"
+    },
+    "Finite": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "সসীম সেট"
+    },
+    "In": {
+        "arity": 2,
+        "domain": "set_theory_relations",
+        "bn": "উপাদান (x ∈ A)"
+    },
+    "Subset": { "arity": 2, "domain": "set_theory_relations", "bn": "উপসেট" },
+    "ProperSubset": {
+        "arity": 2,
+        "domain": "set_theory_relations",
+        "bn": "প্রকৃত উপসেট"
+    },
+    "Disjoint": {
+        "arity": 2,
+        "domain": "set_theory_relations",
+        "bn": "নিশ্ছেদ সেট"
+    },
+    "Symmetric": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "প্রতিসম অন্বয়"
+    },
+    "Transitive": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "সংক্রামক অন্বয়"
+    },
+    "Reflexive": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "স্বসম অন্বয়"
+    },
+
+    "Graph": { "arity": 1, "domain": "discrete_math_graphs", "bn": "গ্রাফ" },
+    "Tree": { "arity": 1, "domain": "discrete_math_graphs", "bn": "ট্রি" },
+    "Connected": {
+        "arity": 1,
+        "domain": "discrete_math_graphs",
+        "bn": "সংযুক্ত গ্রাফ"
+    },
+    "Bipartite": {
+        "arity": 1,
+        "domain": "discrete_math_graphs",
+        "bn": "দ্বিখণ্ডিত গ্রাফ"
+    },
+    "Vertex": {
+        "arity": 2,
+        "domain": "discrete_math_graphs",
+        "bn": "গ্রাফের শীর্ষবিন্দু"
+    },
+    "Edge": {
+        "arity": 3,
+        "domain": "discrete_math_graphs",
+        "bn": "দুটি শীর্ষবিন্দুর মধ্যে প্রান্ত"
+    },
+    "Path": {
+        "arity": 3,
+        "domain": "discrete_math_graphs",
+        "bn": "দুটি শীর্ষবিন্দুর মধ্যে পথ"
+    },
+    "Cycle": { "arity": 1, "domain": "discrete_math_graphs", "bn": "চক্র আছে" },
+
+    "Point": { "arity": 1, "domain": "basic_geometry", "bn": "বিন্দু" },
+    "Line": { "arity": 1, "domain": "basic_geometry", "bn": "সরলরেখা" },
+    "Triangle": { "arity": 1, "domain": "basic_geometry", "bn": "ত্রিভুজ" },
+    "RightTriangle": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "সমকোণী ত্রিভুজ"
+    },
+    "Equilateral": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "সমবাহু ত্রিভুজ"
+    },
+    "Circle": { "arity": 1, "domain": "basic_geometry", "bn": "বৃত্ত" },
+    "Parallel": { "arity": 2, "domain": "basic_geometry", "bn": "সমান্তরাল" },
+    "Perpendicular": { "arity": 2, "domain": "basic_geometry", "bn": "লম্ব" },
+    "Congruent": { "arity": 2, "domain": "basic_geometry", "bn": "সর্বসম" }
+}
