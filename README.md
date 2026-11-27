@@ -2,17 +2,13 @@
 
 **BanglaMathFOL: A Bengali Benchmark for Formalizing Mathematical Statements into First-Order Logic**
 
-> **Status:** Active Development (Dataset Construction & Validation Pipeline)
-
----
+> **Status:** Active Development (Validation Pipeline Complete — Pilot Dataset Authoring in Progress)
 
 ## Overview
 
-**BanglaMathFOL** is an undergraduate CSE thesis project aimed at building a verified, Bangla-only benchmark dataset for **mathematical autoformalization**—the task of translating natural-language mathematical statements written in Bengali (Bangla) into formal **First-Order Logic (FOL)** formulas.
+**BanglaMathFOL** is an undergraduate CSE thesis project building a verified, Bangla-only benchmark dataset for **mathematical autoformalization**—translating natural-language mathematical statements written in Bengali (Bangla) into machine-checkable **First-Order Logic (FOL)** formulas.
 
-While mathematical reasoning benchmarks are widely available in English, structured resources for evaluating how well language models translate Bangla mathematical statements into machine-checkable logic remain scarce. BanglaMathFOL is designed to fill this gap with a strict, reproducible engineering pipeline.
-
----
+While mathematical reasoning benchmarks are widely available in English, structured resources for evaluating how well language models formalize Bangla mathematical language into strict logic remain scarce. BanglaMathFOL addresses this gap with a reproducible authoring, syntax-checking, and SMT-verification pipeline.
 
 ## Dataset Design & Target Scope
 
@@ -20,6 +16,7 @@ While mathematical reasoning benchmarks are widely available in English, structu
     - **Author-written core statements:** $\approx 600$ original statements
     - **Template-generated statements:** $\approx 120$ templates $\times$ $\approx 20$ programmatic instances $\approx 2,400$ statements
 - **Language:** Bangla-only input statements paired with standardized FOL formulas
+- **Mathematical Validity:** All benchmark statements express mathematically true propositions.
 - **Copyright-Safe Sourcing:** All statements are newly authored or programmatically generated from original templates based on standard mathematical concepts—no verbatim text is copied from copyrighted textbooks or third-party sources.
 - **Mathematical Domains (5):**
     1. `number_theory` — parity, primality, divisibility, coprimality
@@ -28,11 +25,11 @@ While mathematical reasoning benchmarks are widely available in English, structu
     4. `discrete_math_graphs` — graphs, trees, connectivity, vertices, edges, paths, cycles
     5. `basic_geometry` — points, lines, triangles, circles, parallelism, congruence
 
----
+## Authoring Workflow & Data Schema
 
-## Data Schema (JSONL)
+Core statements are drafted and cross-reviewed collaboratively in **Google Sheets** (`Core_Statements`, `Templates`, `Predicates`, and `Progress` tabs), exported as CSV into `data/raw/`, and compiled into validated UTF-8 **JSON Lines (`.jsonl`)** files.
 
-Dataset items are stored in UTF-8 **JSON Lines (`.jsonl`)** format. Core fields are authored manually or via templates, while `predicates` and `phenomena` are automatically extracted by the validator during enrichment.
+During validation, `predicates` and logical `phenomena` tags are automatically extracted from the parsed AST rather than hand-typed.
 
 ```json
 {
@@ -45,17 +42,22 @@ Dataset items are stored in UTF-8 **JSON Lines (`.jsonl`)** format. Core fields 
     },
     "domain": "number_theory",
     "difficulty": "easy",
-    "math_truth_value": "true",
-    "source_type": "author_written",
-    "template_id": null,
-    "z3_checkable": true,
-    "predicates": ["Odd", "Prime"],
     "phenomena": [
         "comparison",
         "conjunction",
         "implication",
         "universal_quantifier"
-    ]
+    ],
+    "predicates": ["Odd", "Prime"],
+    "source_type": "author_written",
+    "template_id": null,
+    "z3_checkable": true,
+    "review_meta": {
+        "author": "masum",
+        "reviewer": "nazmul",
+        "status": "approved",
+        "notes": null
+    }
 }
 ```
 
@@ -63,65 +65,98 @@ Dataset items are stored in UTF-8 **JSON Lines (`.jsonl`)** format. Core fields 
 
 - **Quantifiers & Connectives:** `∀`, `∃`, `¬`, `∧`, `∨`, `→`, `↔`
 - **Comparisons & Arithmetic:** `=`, `≠`, `<`, `>`, `≤`, `≥`, `+`, `-`, `*`, `%`
-- **Predicates:** Standardized English `PascalCase` defined in `config/predicates.json` (checked for exact name and arity).
-- **Closed Formulas:** Every variable used in a formula must be bound by a quantifier and declared in `variable_types`.
+- **Predicates:** Controlled vocabulary of 41 English `PascalCase` predicates defined in `config/predicates.json` (strictly enforced for name and arity).
+- **Closed Formulas:** Every variable used in a formula must be bound by a quantifier (`∀` or `∃`) and declared in `variable_types`.
 - **Digits:** Bengali digits (`০–৯`) are used in `bangla_statement`; ASCII digits (`0–9`) are enforced in `fol_formula`.
-
----
 
 ## Repository Structure
 
 ```text
 banglamathfol/
 ├── config/
-│   └── predicates.json        # Controlled predicate vocabulary & arity definitions
+│   └── predicates.json            # Controlled vocabulary (41 predicates across 5 domains)
 ├── data/
-│   ├── pilot_sample.jsonl     # Initial sample items for pipeline verification
-│   ├── raw/                   # Author-written core statements
-│   ├── templates/             # Parametric templates for programmatic generation
-│   └── processed/             # Validated and enriched dataset outputs
+│   ├── raw/
+│   │   └── core_statements.csv    # Exported Google Sheets core statements
+│   ├── templates/                 # Parametric JSON template definitions
+│   └── processed/
+│       └── core_validated.jsonl   # Validated and enriched JSONL dataset
 ├── src/
-│   ├── validator.py           # Schema, FOL syntax, predicate, and duplicate validator
-│   └── z3_checker.py          # (Planned) Z3 SMT solver verification module
+│   ├── fol_parser.py              # Shared tokenizer and recursive-descent FOL AST parser
+│   ├── validator.py               # CSV/JSONL schema, syntax, predicate, and duplicate validator
+│   ├── z3_checker.py              # Z3 SMT solver verification for supported domains
+│   └── template_engine.py         # Programmatic template expander with Bengali digit conversion
+├── .gitignore
+├── requirements.txt
 └── README.md
 ```
 
----
-
 ## Quick Start
 
-The core syntax and schema validator runs on standard **Python 3** with no external dependencies.
+### 1. Environment Setup
 
-### Run the Validator & Enricher
+`validator.py` and `template_engine.py` run on standard **Python 3** with no external dependencies. `z3_checker.py` requires `z3-solver`.
 
 ```bash
-python3 src/validator.py data/pilot_sample.jsonl --enrich data/processed/pilot_enriched.jsonl
+python -m venv .venv
+# Linux / macOS:
+source .venv/bin/activate
+# Windows (Git Bash):
+source .venv/Scripts/activate
+
+pip install -r requirements.txt
 ```
 
-**What `validator.py` checks:**
+### 2. Validate & Enrich Core Statements (CSV or JSONL)
 
-- Required schema fields and allowed enum values
+```bash
+python src/validator.py data/raw/core_statements.csv --out data/processed/core_validated.jsonl
+```
+
+Add `--approved-only` when exporting only reviewer-approved rows for release or evaluation.
+
+**Checks performed by `validator.py`:**
+
+- Schema completeness, enum values, and `variable_types` alignment
 - Bengali script presence in `bangla_statement` and ASCII-only digits in `fol_formula`
-- Full recursive-descent FOL grammar parsing (parentheses, quantifiers, operators, arithmetic terms)
+- Full recursive-descent FOL grammar parsing via `src/fol_parser.py`
 - Predicate existence and exact arity against `config/predicates.json`
-- Absence of unbound (free) variables and alignment with `variable_types`
-- Duplicate IDs, statements, and formulas
-- Automatic extraction of `predicates` and logical `phenomena` tags
+- Absence of unbound (free) variables
+- Duplicate IDs, statements, and normalized formulas
+- Automatic extraction of `predicates`, logical `phenomena` tags, and domain/difficulty summaries
 
----
+### 3. Run Z3 Formal Verification
 
-## Validation Plan & Roadmap
+```bash
+python src/z3_checker.py data/processed/core_validated.jsonl
+```
 
-- [x] Finalize thesis scope, schema v2, and 5 mathematical domains
+For items marked `z3_checkable: true`, `z3_checker.py` compiles the parsed AST into Z3 constraints and tests the negation of each formula (`Not(formula)`):
+
+- `VALID` (`unsat`) — Mathematically proved true with no counterexample
+- `COUNTEREXAMPLE` (`sat`) — Potential authoring bug detected; prints the counterexample model
+- `UNKNOWN` — Formula exceeds solver timeout or decidability fragment
+
+### 4. Expand Parametric Templates
+
+```bash
+python src/template_engine.py data/templates/templates.json --out data/processed/templates_expanded.jsonl
+```
+
+Automatically converts numeric slots to Bengali digits (`০–৯`) in statements, keeps ASCII digits (`0–9`) in FOL formulas, and runs every generated item through `validator.py`.
+
+## Roadmap
+
+- [x] Finalize thesis scope, schema, and 5 mathematical domains
 - [x] Define controlled predicate vocabulary (`config/predicates.json`)
-- [x] Build automated FOL syntax, schema, and duplicate validator (`src/validator.py`)
-- [ ] Implement Z3 SMT solver verification for supported domains (`src/z3_checker.py`)
-- [ ] Author and validate initial ~50-item pilot batch
-- [ ] Build template engine and scale to $\ge 3,000$ items (~600 core + ~2,400 template-generated)
+- [x] Set up Google Sheets collaborative authoring and review workflow
+- [x] Build shared FOL AST parser (`src/fol_parser.py`) and CSV/JSONL validator (`src/validator.py`)
+- [x] Implement Z3 SMT solver verification (`src/z3_checker.py`)
+- [x] Build programmatic template expansion engine (`src/template_engine.py`)
+- [ ] Author and cross-review initial ~50-item pilot batch
+- [ ] Scale to $\ge 3,000$ verified items ($\approx 600$ core + $\approx 2,400$ template-generated)
 - [ ] Complete two-reviewer verification and compute inter-annotator agreement
 - [ ] Run baseline evaluations on open-source LLMs and conduct error analysis
-
----
 
 ## Authors & Supervision
 
