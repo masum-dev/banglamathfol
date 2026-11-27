@@ -1,9 +1,13 @@
 import argparse
+import csv
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
+
+from fol_parser import ParseError, parse_fol
 
 ALLOWED_DOMAINS = {
     "number_theory",
@@ -14,375 +18,217 @@ ALLOWED_DOMAINS = {
 }
 ALLOWED_DIFFICULTIES = {"easy", "medium", "hard"}
 ALLOWED_SOURCE_TYPES = {"author_written", "template_generated"}
-ALLOWED_TRUTH_VALUES = {"true", "false", "undetermined"}
 ALLOWED_SPLITS = {"dev", "test"}
+ALLOWED_REVIEW_STATUS = {"pending", "approved", "needs_fix"}
 ALLOWED_VAR_TYPES = {"Int", "Real", "Set", "Graph", "Vertex", "Point", "Line", "Shape", "Entity"}
 
-COMP_OPS = {"=", "≠", "<", ">", "≤", "≥"}
-ARITH_OPS = {"+", "-", "*", "%"}
-
-TOKEN_SPEC = [
-    ("QUANT", r"[∀∃]"),
-    ("NOT", r"¬"),
-    ("AND", r"∧"),
-    ("OR", r"∨"),
-    ("IMP", r"→"),
-    ("IFF", r"↔"),
-    ("COMP", r"[=≠<>≤≥]"),
-    ("ARITH", r"[+\-*%]" ),
-    ("LPAREN", r"\("),
-    ("RPAREN", r"\)"),
-    ("COMMA", r","),
-    ("NUMBER", r"\d+(?:\.\d+)?"),
-    ("IDENT", r"[A-Za-z][A-Za-z0-9_]*"),
-    ("WS", r"\s+"),
-]
-TOKEN_REGEX = re.compile("|".join(f"(?P<{name}>{pattern})" for name, pattern in TOKEN_SPEC))
 BANGLA_CHAR_RE = re.compile(r"[\u0980-\u09FF]")
-BANGLA_DIGIT_RE = re.compile(r"[\u09E6-\u09EF]")
 
 
-class ParseError(Exception):
-    pass
+def parse_var_types(raw) -> Dict[str, str]:
+    if isinstance(raw, dict):
+        return raw
+    raw_str = str(raw or "").strip()
+    if not raw_str:
+        return {}
+    if raw_str.startswith("{"):
+        return json.loads(raw_str)
+    result: Dict[str, str] = {}
+    for pair in raw_str.split(","):
+        pair = pair.strip()
+        if not pair:
+            continue
+        if ":" not in pair:
+            raise ValueError(f"Invalid variable_types entry '{pair}' (expected 'var:Type').")
+        var, vtype = [p.strip() for p in pair.split(":", 1)]
+        result[var] = vtype
+    return result
 
 
-def tokenize(formula: str) -> List[Tuple[str, str]]:
-    if BANGLA_DIGIT_RE.search(formula):
-        raise ParseError("FOL formula contains Bengali digits (০-৯); use ASCII digits (0-9).")
-
-    tokens: List[Tuple[str, str]] = []
-    pos = 0
-    while pos < len(formula):
-        match = TOKEN_REGEX.match(formula, pos)
-        if not match:
-            bad_char = formula[pos]
-            raise ParseError(f"Illegal character '{bad_char}' at position {pos} in formula.")
-        kind = match.lastgroup
-        value = match.group()
-        if kind != "WS":
-            tokens.append((kind, value))
-        pos = match.end()
-    return tokens
+def parse_bool(raw) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    val = str(raw or "").strip().lower()
+    if val in {"true", "1", "yes"}:
+        return True
+    if val in {"false", "0", "no"}:
+        return False
+    raise ValueError(f"Invalid boolean '{raw}' (expected TRUE/FALSE).")
 
 
-class FOLParser:
-    def __init__(self, tokens: List[Tuple[str, str]], vocab: Dict[str, dict]):
-        self.tokens = tokens
-        self.vocab = vocab
-        self.pos = 0
-        self.phenomena: Set[str] = set()
-        self.used_predicates: Set[str] = set()
-        self.declared_vars: Set[str] = set()
-        self.free_vars: Set[str] = set()
-
-    def peek(self, offset: int = 0) -> Tuple[str, str]:
-        idx = self.pos + offset
-        if idx < len(self.tokens):
-            return self.tokens[idx]
-        return ("EOF", "")
-
-    def consume(self, expected_kind: str = None) -> Tuple[str, str]:
-        tok = self.peek()
-        if expected_kind and tok[0] != expected_kind:
-            raise ParseError(f"Expected {expected_kind}, got {tok[0]} ('{tok[1]}').")
-        self.pos += 1
-        return tok
-
-    def parse(self) -> None:
-        if not self.tokens:
-            raise ParseError("Formula is empty.")
-        self.parse_bicond(set(), 0)
-        if self.peek()[0] != "EOF":
-            tok = self.peek()
-            raise ParseError(f"Unexpected trailing token '{tok[1]}'.")
-
-    def parse_bicond(self, bound_vars: Set[str], q_depth: int) -> None:
-        self.parse_impl(bound_vars, q_depth)
-        while self.peek()[0] == "IFF":
-            self.consume("IFF")
-            self.phenomena.add("biconditional")
-            self.parse_impl(bound_vars, q_depth)
-
-    def parse_impl(self, bound_vars: Set[str], q_depth: int) -> None:
-        self.parse_disj(bound_vars, q_depth)
-        if self.peek()[0] == "IMP":
-            self.consume("IMP")
-            self.phenomena.add("implication")
-            self.parse_impl(bound_vars, q_depth)
-
-    def parse_disj(self, bound_vars: Set[str], q_depth: int) -> None:
-        self.parse_conj(bound_vars, q_depth)
-        while self.peek()[0] == "OR":
-            self.consume("OR")
-            self.phenomena.add("disjunction")
-            self.parse_conj(bound_vars, q_depth)
-
-    def parse_conj(self, bound_vars: Set[str], q_depth: int) -> None:
-        self.parse_unary(bound_vars, q_depth)
-        while self.peek()[0] == "AND":
-            self.consume("AND")
-            self.phenomena.add("conjunction")
-            self.parse_unary(bound_vars, q_depth)
-
-    def parse_unary(self, bound_vars: Set[str], q_depth: int) -> None:
-        kind, val = self.peek()
-        if kind == "NOT":
-            self.consume("NOT")
-            self.phenomena.add("negation")
-            self.parse_unary(bound_vars, q_depth)
-        elif kind == "QUANT":
-            self.consume("QUANT")
-            self.phenomena.add("universal_quantifier" if val == "∀" else "existential_quantifier")
-            if q_depth >= 1:
-                self.phenomena.add("nested_quantifier")
-            _, var_name = self.consume("IDENT")
-            self.declared_vars.add(var_name)
-            self.parse_unary(bound_vars | {var_name}, q_depth + 1)
-        else:
-            self.parse_primary(bound_vars, q_depth)
-
-    def parse_primary(self, bound_vars: Set[str], q_depth: int) -> None:
-        if self.peek()[0] == "LPAREN":
-            # Backtrack if '(' starts an arithmetic term like '(x + 1) > 2'
-            saved = (
-                self.pos,
-                self.phenomena.copy(),
-                self.used_predicates.copy(),
-                self.declared_vars.copy(),
-                self.free_vars.copy(),
-            )
-            try:
-                self.consume("LPAREN")
-                self.parse_bicond(bound_vars, q_depth)
-                self.consume("RPAREN")
-                if self.peek()[1] not in (COMP_OPS | ARITH_OPS):
-                    return
-            except ParseError:
-                pass
-            (
-                self.pos,
-                self.phenomena,
-                self.used_predicates,
-                self.declared_vars,
-                self.free_vars,
-            ) = saved
-
-        self.parse_atom(bound_vars)
-
-    def parse_atom(self, bound_vars: Set[str]) -> None:
-        if self.peek()[0] == "IDENT" and self.peek(1)[0] == "LPAREN":
-            _, pred_name = self.consume("IDENT")
-            if pred_name not in self.vocab:
-                raise ParseError(f"Unknown predicate '{pred_name}' (add it to config/predicates.json first).")
-            self.consume("LPAREN")
-            arg_count = 0
-            if self.peek()[0] != "RPAREN":
-                self.parse_term(bound_vars)
-                arg_count = 1
-                while self.peek()[0] == "COMMA":
-                    self.consume("COMMA")
-                    self.parse_term(bound_vars)
-                    arg_count += 1
-            self.consume("RPAREN")
-            expected_arity = self.vocab[pred_name]["arity"]
-            if arg_count != expected_arity:
-                raise ParseError(
-                    f"Predicate '{pred_name}' expects {expected_arity} argument(s), got {arg_count}."
-                )
-            self.used_predicates.add(pred_name)
-        else:
-            self.parse_term(bound_vars)
-            self.consume("COMP")
-            self.phenomena.add("comparison")
-            self.parse_term(bound_vars)
-
-    def parse_term(self, bound_vars: Set[str]) -> None:
-        self.parse_term_mul(bound_vars)
-        while self.peek()[1] in {"+", "-"}:
-            self.consume("ARITH")
-            self.phenomena.add("arithmetic")
-            self.parse_term_mul(bound_vars)
-
-    def parse_term_mul(self, bound_vars: Set[str]) -> None:
-        self.parse_term_unary(bound_vars)
-        while self.peek()[1] in {"*", "%"}:
-            self.consume("ARITH")
-            self.phenomena.add("arithmetic")
-            self.parse_term_unary(bound_vars)
-
-    def parse_term_unary(self, bound_vars: Set[str]) -> None:
-        if self.peek()[1] == "-":
-            self.consume("ARITH")
-            self.phenomena.add("arithmetic")
-        self.parse_term_primary(bound_vars)
-
-    def parse_term_primary(self, bound_vars: Set[str]) -> None:
-        kind, val = self.peek()
-        if kind == "LPAREN":
-            self.consume("LPAREN")
-            self.parse_term(bound_vars)
-            self.consume("RPAREN")
-        elif kind == "NUMBER":
-            self.consume("NUMBER")
-        elif kind == "IDENT":
-            self.consume("IDENT")
-            if val not in bound_vars:
-                self.free_vars.add(val)
-        else:
-            raise ParseError(f"Expected term, got {kind} ('{val}').")
+def load_rows(input_path: Path) -> List[Tuple[int, dict]]:
+    rows: List[Tuple[int, dict]] = []
+    suffix = input_path.suffix.lower()
+    if suffix == ".csv":
+        with input_path.open("r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+            for idx, row in enumerate(reader, start=2):
+                if not any(str(v or "").strip() for v in row.values()):
+                    continue
+                rows.append((idx, row))
+    elif suffix == ".jsonl":
+        with input_path.open("r", encoding="utf-8") as f:
+            for idx, line in enumerate(f, start=1):
+                line = line.strip()
+                if not line:
+                    continue
+                rows.append((idx, json.loads(line)))
+    else:
+        raise ValueError(f"Unsupported input format '{suffix}'. Use .csv or .jsonl.")
+    return rows
 
 
-def validate_item(item: dict, vocab: Dict[str, dict]) -> Tuple[List[str], dict]:
+def validate_item(raw_item: dict, vocab: Dict[str, dict]) -> Tuple[List[str], dict]:
     errors: List[str] = []
-    required_fields = [
-        "id",
-        "split",
-        "bangla_statement",
-        "fol_formula",
-        "variable_types",
-        "domain",
-        "difficulty",
-        "math_truth_value",
-        "source_type",
-        "template_id",
-        "z3_checkable",
-    ]
+    item_id = str(raw_item.get("id", "")).strip()
+    bn_text = str(raw_item.get("bangla_statement", "")).strip()
+    fol_formula = str(raw_item.get("fol_formula", "")).strip()
+    domain = str(raw_item.get("domain", "")).strip()
+    difficulty = str(raw_item.get("difficulty", "")).strip()
+    source_type = str(raw_item.get("source_type") or "author_written").strip()
+    template_id = raw_item.get("template_id") or None
+    split = str(raw_item.get("split") or "test").strip()
+    review_status = str(raw_item.get("review_status") or "pending").strip()
 
-    for field in required_fields:
-        if field not in item:
-            errors.append(f"Missing required field '{field}'.")
-
-    if errors:
-        return errors, item
-
-    if item["split"] not in ALLOWED_SPLITS:
-        errors.append(f"Invalid split '{item['split']}'.")
-    if item["domain"] not in ALLOWED_DOMAINS:
-        errors.append(f"Invalid domain '{item['domain']}'.")
-    if item["difficulty"] not in ALLOWED_DIFFICULTIES:
-        errors.append(f"Invalid difficulty '{item['difficulty']}'.")
-    if item["math_truth_value"] not in ALLOWED_TRUTH_VALUES:
-        errors.append(f"Invalid math_truth_value '{item['math_truth_value']}'.")
-    if item["source_type"] not in ALLOWED_SOURCE_TYPES:
-        errors.append(f"Invalid source_type '{item['source_type']}'.")
-    if item["source_type"] == "template_generated" and not item["template_id"]:
-        errors.append("template_generated item must have a non-null 'template_id'.")
-    if not isinstance(item["z3_checkable"], bool):
-        errors.append("'z3_checkable' must be true or false.")
-
-    bn_text = str(item["bangla_statement"]).strip()
+    if not item_id:
+        errors.append("Missing 'id'.")
     if not bn_text or not BANGLA_CHAR_RE.search(bn_text):
         errors.append("'bangla_statement' must be non-empty and contain Bengali script.")
+    if not fol_formula:
+        errors.append("Missing 'fol_formula'.")
+    if domain not in ALLOWED_DOMAINS:
+        errors.append(f"Invalid domain '{domain}'.")
+    if difficulty not in ALLOWED_DIFFICULTIES:
+        errors.append(f"Invalid difficulty '{difficulty}'.")
+    if source_type not in ALLOWED_SOURCE_TYPES:
+        errors.append(f"Invalid source_type '{source_type}'.")
+    if source_type == "template_generated" and not template_id:
+        errors.append("template_generated item requires 'template_id'.")
+    if split not in ALLOWED_SPLITS:
+        errors.append(f"Invalid split '{split}'.")
+    if review_status not in ALLOWED_REVIEW_STATUS:
+        errors.append(f"Invalid review_status '{review_status}'.")
 
-    var_types = item["variable_types"]
-    if not isinstance(var_types, dict):
-        errors.append("'variable_types' must be a JSON object.")
-        return errors, item
+    try:
+        z3_checkable = parse_bool(raw_item.get("z3_checkable", False))
+    except ValueError as exc:
+        errors.append(str(exc))
+        z3_checkable = False
+
+    try:
+        var_types = parse_var_types(raw_item.get("variable_types", ""))
+    except ValueError as exc:
+        errors.append(str(exc))
+        var_types = {}
 
     for var, vtype in var_types.items():
         if vtype not in ALLOWED_VAR_TYPES:
             errors.append(f"Invalid type '{vtype}' for variable '{var}'.")
 
-    # Parse FOL formula
-    enriched = dict(item)
-    try:
-        tokens = tokenize(item["fol_formula"])
-        parser = FOLParser(tokens, vocab)
-        parser.parse()
+    predicates: List[str] = []
+    phenomena: List[str] = []
 
-        if parser.free_vars:
-            errors.append(f"Unbound (free) variable(s) found: {sorted(parser.free_vars)}.")
+    if fol_formula:
+        try:
+            res = parse_fol(fol_formula, vocab)
+            if res.free_vars:
+                errors.append(f"Unbound (free) variable(s): {sorted(res.free_vars)}.")
+            missing_types = res.declared_vars - set(var_types.keys())
+            extra_types = set(var_types.keys()) - res.declared_vars
+            if missing_types:
+                errors.append(f"Missing in 'variable_types': {sorted(missing_types)}.")
+            if extra_types:
+                errors.append(f"Unused in 'variable_types': {sorted(extra_types)}.")
+            predicates = sorted(res.used_predicates)
+            phenomena = sorted(res.phenomena)
+        except ParseError as exc:
+            errors.append(f"FOL syntax error: {exc}")
 
-        missing_types = parser.declared_vars - set(var_types.keys())
-        extra_types = set(var_types.keys()) - parser.declared_vars
-        if missing_types:
-            errors.append(f"Variables missing from 'variable_types': {sorted(missing_types)}.")
-        if extra_types:
-            errors.append(f"Unused variables listed in 'variable_types': {sorted(extra_types)}.")
-
-        enriched["predicates"] = sorted(parser.used_predicates)
-        enriched["phenomena"] = sorted(parser.phenomena)
-    except ParseError as exc:
-        errors.append(f"FOL syntax error: {exc}")
-
+    enriched = {
+        "id": item_id,
+        "split": split,
+        "bangla_statement": bn_text,
+        "fol_formula": fol_formula,
+        "variable_types": var_types,
+        "domain": domain,
+        "difficulty": difficulty,
+        "phenomena": phenomena,
+        "predicates": predicates,
+        "source_type": source_type,
+        "template_id": template_id,
+        "z3_checkable": z3_checkable,
+        "review_meta": {
+            "author": str(raw_item.get("author", "")).strip() or None,
+            "reviewer": str(raw_item.get("reviewer", "")).strip() or None,
+            "status": review_status,
+            "notes": str(raw_item.get("review_notes", "")).strip() or None,
+        },
+    }
     return errors, enriched
 
 
 def main() -> None:
-    arg_parser = argparse.ArgumentParser(description="BanglaMathFOL dataset validator & enricher")
-    arg_parser.add_argument("input_file", type=Path, help="Path to JSONL dataset file")
-    arg_parser.add_argument(
-        "--vocab",
-        type=Path,
-        default=Path("config/predicates.json"),
-        help="Path to predicates.json",
-    )
-    arg_parser.add_argument(
-        "--enrich",
-        type=Path,
-        default=None,
-        help="Optional output JSONL path with auto-populated predicates & phenomena",
-    )
-    args = arg_parser.parse_args()
+    parser = argparse.ArgumentParser(description="BanglaMathFOL validator (CSV & JSONL)")
+    parser.add_argument("input_file", type=Path, help="Google Sheet CSV or JSONL file")
+    parser.add_argument("--vocab", type=Path, default=Path("config/predicates.json"))
+    parser.add_argument("--out", type=Path, default=None, help="Output enriched JSONL path")
+    parser.add_argument("--approved-only", action="store_true", help="Export only approved rows")
+    args = parser.parse_args()
 
     vocab = json.loads(args.vocab.read_text(encoding="utf-8"))
+    rows = load_rows(args.input_file)
 
     seen_ids: Set[str] = set()
-    seen_statements: Set[str] = set()
-    seen_formulas: Set[str] = set()
+    seen_bn: Set[str] = set()
+    seen_fol: Set[str] = set()
 
-    total = 0
     failed = 0
-    enriched_rows: List[dict] = []
+    valid_rows: List[dict] = []
 
-    with args.input_file.open("r", encoding="utf-8") as f:
-        for line_num, raw_line in enumerate(f, start=1):
-            line = raw_line.strip()
-            if not line:
-                continue
-            total += 1
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError as exc:
-                print(f"[Line {line_num}] JSON parse error: {exc}")
-                failed += 1
-                continue
+    for line_num, raw_item in rows:
+        errors, enriched = validate_item(raw_item, vocab)
+        item_id = enriched["id"] or f"row-{line_num}"
+        norm_bn = re.sub(r"\s+", " ", enriched["bangla_statement"])
+        norm_fol = re.sub(r"\s+", "", enriched["fol_formula"])
 
-            errors, enriched = validate_item(item, vocab)
+        if item_id in seen_ids:
+            errors.append(f"Duplicate id '{item_id}'.")
+        if norm_bn and norm_bn in seen_bn:
+            errors.append("Duplicate bangla_statement.")
+        if norm_fol and norm_fol in seen_fol:
+            errors.append("Duplicate fol_formula.")
 
-            item_id = item.get("id", f"line-{line_num}")
-            norm_bn = re.sub(r"\s+", " ", str(item.get("bangla_statement", "")).strip())
-            norm_fol = re.sub(r"\s+", "", str(item.get("fol_formula", "")))
+        seen_ids.add(item_id)
+        seen_bn.add(norm_bn)
+        seen_fol.add(norm_fol)
 
-            if item_id in seen_ids:
-                errors.append(f"Duplicate id '{item_id}'.")
-            if norm_bn in seen_statements:
-                errors.append("Duplicate bangla_statement detected.")
-            if norm_fol in seen_formulas:
-                errors.append("Duplicate fol_formula detected.")
+        if errors:
+            failed += 1
+            print(f"[FAIL] {item_id} (Line {line_num}):")
+            for err in errors:
+                print(f"       - {err}")
+        else:
+            valid_rows.append(enriched)
 
-            seen_ids.add(item_id)
-            seen_statements.add(norm_bn)
-            seen_formulas.add(norm_fol)
+    print(f"\nValidation summary: {len(valid_rows)}/{len(rows)} passed, {failed} failed.")
+    if valid_rows:
+        print("By domain:    ", dict(Counter(r["domain"] for r in valid_rows)))
+        print("By difficulty:", dict(Counter(r["difficulty"] for r in valid_rows)))
+        print("By status:    ", dict(Counter(r["review_meta"]["status"] for r in valid_rows)))
 
-            if errors:
-                failed += 1
-                print(f"[FAIL] {item_id} (Line {line_num}):")
-                for err in errors:
-                    print(f"       - {err}")
-            else:
-                enriched_rows.append(enriched)
-
-    print(f"\nValidation summary: {total - failed}/{total} passed, {failed} failed.")
-
-    if args.enrich and failed == 0:
-        args.enrich.parent.mkdir(parents=True, exist_ok=True)
-        with args.enrich.open("w", encoding="utf-8") as out:
-            for row in enriched_rows:
+    if args.out and failed == 0:
+        export_rows = (
+            [r for r in valid_rows if r["review_meta"]["status"] == "approved"]
+            if args.approved_only
+            else valid_rows
+        )
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        with args.out.open("w", encoding="utf-8") as out:
+            for row in export_rows:
                 out.write(json.dumps(row, ensure_ascii=False) + "\n")
-        print(f"Enriched dataset written to: {args.enrich}")
-    elif args.enrich and failed > 0:
-        print("Fix validation errors before writing enriched output.")
+        print(f"Exported {len(export_rows)} rows to: {args.out}")
+    elif args.out and failed > 0:
+        print("Fix validation errors before exporting.")
 
     sys.exit(1 if failed > 0 else 0)
 

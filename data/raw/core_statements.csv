@@ -1,0 +1,6 @@
+id,bangla_statement,fol_formula,variable_types,domain,difficulty,z3_checkable,author,reviewer,review_status,review_notes
+BMF-0001,২ এর চেয়ে বড় প্রতিটি মৌলিক সংখ্যা বিজোড়।,∀x ((Prime(x) ∧ x > 2) → Odd(x)),x:Int,number_theory,easy,TRUE,masum,nazmul,pending,Sample starter row (Number Theory)
+BMF-0002,প্রতিটি ধনাত্মক বাস্তব সংখ্যার বর্গ ধনাত্মক।,∀x ((Real(x) ∧ Positive(x)) → Positive(x * x)),x:Real,algebra_inequalities,easy,TRUE,masum,nazmul,pending,Sample starter row (Algebra & Inequalities)
+BMF-0003,প্রতিটি সেট নিজের উপসেট।,"∀A (Set(A) → Subset(A, A))",A:Set,set_theory_relations,easy,FALSE,masum,nazmul,pending,Sample starter row (Set Theory)
+BMF-0004,প্রতিটি ট্রি একটি সংযুক্ত গ্রাফ।,∀G (Tree(G) → Connected(G)),G:Graph,discrete_math_graphs,easy,FALSE,masum,nazmul,pending,Sample starter row (Discrete Math & Graphs)
+BMF-0005,প্রতিটি সমবাহু ত্রিভুজ একটি ত্রিভুজ।,∀t (Equilateral(t) → Triangle(t)),t:Shape,basic_geometry,easy,FALSE,masum,nazmul,pending,Sample starter row (Basic Geometry)
