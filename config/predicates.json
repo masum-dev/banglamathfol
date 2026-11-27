@@ -1,13 +1,29 @@
 {
-    "Integer": { "arity": 1, "domain": "number_theory", "bn": "পূর্ণসংখ্যা" },
+    "Integer": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "পূর্ণসংখ্যা"
+    },
     "Natural": {
         "arity": 1,
         "domain": "number_theory",
         "bn": "স্বাভাবিক সংখ্যা"
     },
-    "Even": { "arity": 1, "domain": "number_theory", "bn": "জোড় সংখ্যা" },
-    "Odd": { "arity": 1, "domain": "number_theory", "bn": "বিজোড় সংখ্যা" },
-    "Prime": { "arity": 1, "domain": "number_theory", "bn": "মৌলিক সংখ্যা" },
+    "Even": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "জোড় সংখ্যা"
+    },
+    "Odd": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "বিজোড় সংখ্যা"
+    },
+    "Prime": {
+        "arity": 1,
+        "domain": "number_theory",
+        "bn": "মৌলিক সংখ্যা"
+    },
     "Composite": {
         "arity": 1,
         "domain": "number_theory",
@@ -18,7 +34,11 @@
         "domain": "number_theory",
         "bn": "প্রথমটি দ্বারা দ্বিতীয়টি বিভাজ্য"
     },
-    "Coprime": { "arity": 2, "domain": "number_theory", "bn": "সহমৌলিক" },
+    "Coprime": {
+        "arity": 2,
+        "domain": "number_theory",
+        "bn": "সহমৌলিক"
+    },
 
     "Real": {
         "arity": 1,
@@ -51,7 +71,11 @@
         "bn": "পূর্ণবর্গ"
     },
 
-    "Set": { "arity": 1, "domain": "set_theory_relations", "bn": "সেট" },
+    "Set": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "সেট"
+    },
     "Empty": {
         "arity": 1,
         "domain": "set_theory_relations",
@@ -67,7 +91,11 @@
         "domain": "set_theory_relations",
         "bn": "উপাদান (x ∈ A)"
     },
-    "Subset": { "arity": 2, "domain": "set_theory_relations", "bn": "উপসেট" },
+    "Subset": {
+        "arity": 2,
+        "domain": "set_theory_relations",
+        "bn": "উপসেট"
+    },
     "ProperSubset": {
         "arity": 2,
         "domain": "set_theory_relations",
@@ -93,9 +121,37 @@
         "domain": "set_theory_relations",
         "bn": "স্বসম অন্বয়"
     },
+    "Relation": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "অন্বয়"
+    },
+    "EquivalenceRelation": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "সমতুল্যতা অন্বয়"
+    },
+    "Antisymmetric": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "বিপ্রতিসম অন্বয়"
+    },
+    "PartialOrder": {
+        "arity": 1,
+        "domain": "set_theory_relations",
+        "bn": "আংশিক ক্রম অন্বয়"
+    },
 
-    "Graph": { "arity": 1, "domain": "discrete_math_graphs", "bn": "গ্রাফ" },
-    "Tree": { "arity": 1, "domain": "discrete_math_graphs", "bn": "ট্রি" },
+    "Graph": {
+        "arity": 1,
+        "domain": "discrete_math_graphs",
+        "bn": "গ্রাফ"
+    },
+    "Tree": {
+        "arity": 1,
+        "domain": "discrete_math_graphs",
+        "bn": "ট্রি"
+    },
     "Connected": {
         "arity": 1,
         "domain": "discrete_math_graphs",
@@ -121,11 +177,27 @@
         "domain": "discrete_math_graphs",
         "bn": "দুটি শীর্ষবিন্দুর মধ্যে পথ"
     },
-    "Cycle": { "arity": 1, "domain": "discrete_math_graphs", "bn": "চক্র আছে" },
+    "Cycle": {
+        "arity": 1,
+        "domain": "discrete_math_graphs",
+        "bn": "চক্র আছে"
+    },
 
-    "Point": { "arity": 1, "domain": "basic_geometry", "bn": "বিন্দু" },
-    "Line": { "arity": 1, "domain": "basic_geometry", "bn": "সরলরেখা" },
-    "Triangle": { "arity": 1, "domain": "basic_geometry", "bn": "ত্রিভুজ" },
+    "Point": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "বিন্দু"
+    },
+    "Line": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "সরলরেখা"
+    },
+    "Triangle": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "ত্রিভুজ"
+    },
     "RightTriangle": {
         "arity": 1,
         "domain": "basic_geometry",
@@ -136,8 +208,24 @@
         "domain": "basic_geometry",
         "bn": "সমবাহু ত্রিভুজ"
     },
-    "Circle": { "arity": 1, "domain": "basic_geometry", "bn": "বৃত্ত" },
-    "Parallel": { "arity": 2, "domain": "basic_geometry", "bn": "সমান্তরাল" },
-    "Perpendicular": { "arity": 2, "domain": "basic_geometry", "bn": "লম্ব" },
-    "Congruent": { "arity": 2, "domain": "basic_geometry", "bn": "সর্বসম" }
+    "Circle": {
+        "arity": 1,
+        "domain": "basic_geometry",
+        "bn": "বৃত্ত"
+    },
+    "Parallel": {
+        "arity": 2,
+        "domain": "basic_geometry",
+        "bn": "সমান্তরাল"
+    },
+    "Perpendicular": {
+        "arity": 2,
+        "domain": "basic_geometry",
+        "bn": "লম্ব"
+    },
+    "Congruent": {
+        "arity": 2,
+        "domain": "basic_geometry",
+        "bn": "সর্বসম"
+    }
 }

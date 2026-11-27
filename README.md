@@ -2,7 +2,7 @@
 
 **BanglaMathFOL: A Bengali Benchmark for Formalizing Mathematical Statements into First-Order Logic**
 
-> **Status:** Active Development (Validation Pipeline Complete — Pilot Dataset Authoring in Progress)
+> **Status:** Active Development (Validation Pipeline Complete — 50-Item Pilot Validated, Cross-Review in Progress)
 
 ## Overview
 
@@ -13,11 +13,11 @@ While mathematical reasoning benchmarks are widely available in English, structu
 ## Dataset Design & Target Scope
 
 - **Target Size:** $\ge 3,000$ verified Bangla–FOL pairs
-    - **Author-written core statements:** $\approx 600$ original statements
+    - **Human-verified core statements:** $\approx 600$ core statements (two-reviewer verified)
     - **Template-generated statements:** $\approx 120$ templates $\times$ $\approx 20$ programmatic instances $\approx 2,400$ statements
 - **Language:** Bangla-only input statements paired with standardized FOL formulas
 - **Mathematical Validity:** All benchmark statements express mathematically true propositions.
-- **Copyright-Safe Sourcing:** All statements are newly authored or programmatically generated from original templates based on standard mathematical concepts—no verbatim text is copied from copyrighted textbooks or third-party sources.
+- **Copyright-Safe Sourcing:** All statements are newly constructed or programmatically generated from original templates based on standard mathematical concepts—no verbatim text is copied from copyrighted textbooks or third-party sources.
 - **Mathematical Domains (5):**
     1. `number_theory` — parity, primality, divisibility, coprimality
     2. `algebra_inequalities` — equations, inequalities, positivity, perfect squares
@@ -65,7 +65,7 @@ During validation, `predicates` and logical `phenomena` tags are automatically e
 
 - **Quantifiers & Connectives:** `∀`, `∃`, `¬`, `∧`, `∨`, `→`, `↔`
 - **Comparisons & Arithmetic:** `=`, `≠`, `<`, `>`, `≤`, `≥`, `+`, `-`, `*`, `%`
-- **Predicates:** Controlled vocabulary of 41 English `PascalCase` predicates defined in `config/predicates.json` (strictly enforced for name and arity).
+- **Predicates:** Controlled vocabulary of 45 English `PascalCase` predicates defined in `config/predicates.json` (strictly enforced for name and arity).
 - **Closed Formulas:** Every variable used in a formula must be bound by a quantifier (`∀` or `∃`) and declared in `variable_types`.
 - **Digits:** Bengali digits (`০–৯`) are used in `bangla_statement`; ASCII digits (`0–9`) are enforced in `fol_formula`.
 
@@ -74,7 +74,7 @@ During validation, `predicates` and logical `phenomena` tags are automatically e
 ```text
 banglamathfol/
 ├── config/
-│   └── predicates.json            # Controlled vocabulary (41 predicates across 5 domains)
+│   └── predicates.json            # Controlled vocabulary (45 predicates across 5 domains)
 ├── data/
 │   ├── raw/
 │   │   └── core_statements.csv    # Exported Google Sheets core statements
@@ -153,7 +153,8 @@ Automatically converts numeric slots to Bengali digits (`০–৯`) in statemen
 - [x] Build shared FOL AST parser (`src/fol_parser.py`) and CSV/JSONL validator (`src/validator.py`)
 - [x] Implement Z3 SMT solver verification (`src/z3_checker.py`)
 - [x] Build programmatic template expansion engine (`src/template_engine.py`)
-- [ ] Author and cross-review initial ~50-item pilot batch
+- [x] Draft and validate initial 50-item pilot batch (`BMF-0001`–`BMF-0050`, 16/16 Z3 valid)
+- [ ] Complete two-reviewer cross-review of the 50-item pilot batch
 - [ ] Scale to $\ge 3,000$ verified items ($\approx 600$ core + $\approx 2,400$ template-generated)
 - [ ] Complete two-reviewer verification and compute inter-annotator agreement
 - [ ] Run baseline evaluations on open-source LLMs and conduct error analysis
@@ -161,5 +162,5 @@ Automatically converts numeric slots to Bengali digits (`০–৯`) in statemen
 ## Authors & Supervision
 
 - **Md. Mahbub Alam Masum** ([@masum-dev](https://github.com/masum-dev)) — Department of CSE, IUBAT
-- **Md. Nazmul Islam** — ([@nazmul-d3v](https://github.com/nazmul-d3v)) — Department of CSE, IUBAT
+- **Md. Nazmul Islam** ([@nazmul-d3v](https://github.com/nazmul-d3v)) — Department of CSE, IUBAT
 - **Supervisor:** Fahim Shakil Tamin, Lecturer, Department of Computer Science & Engineering, International University of Business Agriculture and Technology (IUBAT), Dhaka, Bangladesh
